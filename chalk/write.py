@@ -5,15 +5,16 @@ person's writing.
 Two handwriting readers then put the attempts in order, easiest to read first. With one reader choosing and the other
 judging, on phrases kept out of training, this cut the letters read wrongly from more than 20% for single attempts to
 about 3%.
-Long words are still often misspelled that way, so they are written in parts of a few letters and put together.
+Long words are still often misspelled that way, so they are put together from pieces of up to three letters.
 
-Words are kept once written, and written in advance where possible, because the model takes ten seconds or more to
-answer.
+Words and pieces are kept once written, and written in advance where possible, because the model takes six seconds or
+more to answer. With all pieces there, only math has to wait for it.
 """
 
 from __future__ import annotations
 
 import json
+import random
 import re
 import string
 import threading
@@ -21,7 +22,6 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from itertools import islice, pairwise, product
 
 import numpy as np
 
@@ -31,15 +31,18 @@ from chalk.hands import Hand, load_hands
 from chalk.ink import Strokes, decode
 from chalk.latex import distance
 from chalk.model import ROOT, attempts, connect, finished_replies, hand_conversation
+from chalk.pieces import cut
 
 SHOWN = 20  # samples the model sees before each word, the same ones every time so that it can answer sooner
 SHOWN_WITH_MATH = 3  # of the phrases, if there is also math to show
 TEMPERATURE = 0.6
 FINALISTS = 8  # attempts that both readers look at
 WRONG_DIGITS = 100.0  # enough to put a misread number behind every number that was read correctly
-DIGIT_GAP = 16.0  # between the parts of a number that was written in parts, in page units
+DIGIT_GAP = 16.0  # between the pieces of a number, in page units
 LETTER_GAP = 10.0  # the same for a word
-LONG = 6  # letters from which a word is written in parts
+PIECE_VERSIONS = 3  # of each piece, so that the same letters do not always look the same
+JOINED = 8  # ways of joining them that are compared
+LONG = 6  # letters from which a word is always put together from pieces
 OPTIONS = 5  # attempts kept for each word, best first
 MAX_TEXT = 1500  # characters
 WAITING = 150  # words that may be written in advance at the same time
@@ -97,19 +100,6 @@ def is_number(text: str) -> bool:
 def is_long_word(text: str) -> bool:
     """Words the model often misspells as a whole. The readers do not catch that: they guess the word that was meant."""
     return len(text) >= LONG and bool(re.fullmatch(r"[A-Za-z]+(?:['-][A-Za-z]+)*", text))
-
-
-def ways_to_split(word: str) -> list[list[str]]:
-    """Two ways to cut a long word into parts of three to five letters or so, which the model rarely misspells."""
-    count = 2 if len(word) < 10 else -(-len(word) // 4)
-    even = [round(i * len(word) / count) for i in range(count + 1)]
-    shifted = [0, *(cut - 1 for cut in even[1:-1]), len(word)]
-    if len(word) % count:  # rounding already made some parts longer, so move the cuts the other way
-        shifted = [0, *(len(word) - cut for cut in even[-2:0:-1]), len(word)]
-    ways = [even, shifted]
-    if even == shifted:
-        ways[1] = [0, *(cut + 1 for cut in even[1:-1]), len(word)]
-    return [[word[a:b] for a, b in pairwise(cuts)] for cuts in ways]
 
 
 def broad_samples(pieces: list[Piece], count: int) -> list[Piece]:
@@ -170,6 +160,7 @@ class Writer:
         self.jobs: dict[tuple, Future] = {}
         self.starting = threading.Lock()
         self.pool = ThreadPoolExecutor(WAITING, thread_name_prefix="word")
+        self.joiners = ThreadPoolExecutor(WAITING, thread_name_prefix="join")  # apart, because they wait for the pool
 
     @staticmethod
     def _samples(hand: Hand) -> list[tuple[str, str]]:
@@ -182,10 +173,10 @@ class Writer:
         math = hand.math if kind == "math" else ()
         return attempts(self.sampler, hand_conversation(samples, text, math, kind == "math"), TEMPERATURE, count)
 
-    def rank(self, hand: Hand, kind: str, text: str, replies: list[str], careful: bool = True) -> list[Strokes]:
+    def rank(self, hand: Hand, kind: str, text: str, replies: list[str]) -> list[Strokes]:
         """The well-formed attempts, easiest to read first, each starting at x = 0 with the writing line at y = 0."""
         drawings = [d.strokes for d in map(decode, replies) if d.strokes and not d.bad_lines]
-        ranked = self.in_order(kind, text, drawings, careful) if drawings else []
+        ranked = self.in_order(kind, text, drawings) if drawings else []
         if kind == "math":
             return [sit_on_line(strokes, text, hand.math_size) for strokes in ranked]
         lefts = [min(float(s[:, 0].min()) for s in strokes) for strokes in ranked]
@@ -213,30 +204,22 @@ class Writer:
         with self.reading:
             return distance(number, self.math_reader.read([strokes])[0]) == 0
 
-    def word_in_parts(self, hand: Hand, word: str, count: int) -> list[Strokes]:
-        """A long word put together from shorter parts, easiest to read first."""
-        ways = ways_to_split(word)
-        parts = dict.fromkeys(part for way in ways for part in way)
-        futures = {part: self.ask(hand, "text", part, count) for part in parts}
-        ranked = {
-            part: self.rank(hand, "text", part, finished_replies(f.result()), False) for part, f in futures.items()
-        }
-        whole = []
-        for way in ways:
-            choices = [ranked[part][: 3 if len(way) == 2 else 2] for part in way]
-            whole += [side_by_side(list(chosen), LETTER_GAP) for chosen in islice(product(*choices), 9)]
-        return self.in_order("text", word, whole)[:OPTIONS] if whole else []
-
-    def number_in_parts(self, hand: Hand, number: str, count: int) -> list[Strokes]:
-        """A number the model gets wrong as a whole, written two characters at a time and put together."""
-        parts = [number[i : i + 2] for i in range(0, len(number), 2)]
-        futures = [self.ask(hand, "text", part, count) for part in parts]
-        ranked = [
-            self.rank(hand, "text", part, finished_replies(f.result())) for part, f in zip(parts, futures, strict=True)
+    def join(self, hand: Hand, text: str, pieces: list[str], count: int) -> list[Strokes]:
+        """A word or number put together from pieces, easiest to read first. Pieces that are missing are written now."""
+        futures = [self.start(hand, "piece", piece, count) for piece in pieces]
+        versions = [[[np.array(s) for s in o] for o in f.result().options[:PIECE_VERSIONS]] for f in futures]
+        if not all(versions):
+            return []
+        dice = random.Random(text)
+        ways = [[0] * len(pieces), *([dice.randrange(len(v)) for v in versions] for _ in range(JOINED - 1))]
+        gap = DIGIT_GAP if is_number(text) else LETTER_GAP
+        whole = [
+            side_by_side([v[i] for v, i in zip(versions, way, strict=True)], gap)
+            for way in dict.fromkeys(map(tuple, ways))
         ]
-        versions = min(len(options) for options in ranked)
-        whole = [side_by_side([options[i] for options in ranked], DIGIT_GAP) for i in range(min(versions, OPTIONS))]
-        return sorted(whole, key=lambda strokes: not self.reads_right(number, strokes))
+        if len(whole) == 1:
+            return whole
+        return self.in_order("text", text, whole, careful=False)[:OPTIONS]
 
     def options(self, hand: Hand, kind: str, text: str, replies: list[str], count: int) -> tuple[list[Strokes], bool]:
         """The best attempts, and whether they need checking because a number could not be read back."""
@@ -245,13 +228,13 @@ class Writer:
             options = self.rank(hand, kind, text, finished_replies(self.ask(hand, kind, text, count).result()))
         if kind == "math" or not is_number(text) or (options and self.reads_right(text, options[0])):
             return options[:OPTIONS], False
-        in_parts = self.number_in_parts(hand, text, count) if len(text) > 2 else []
-        if in_parts and self.reads_right(text, in_parts[0]):
-            return in_parts, False
         return options[:OPTIONS], True
 
-    def start(self, hand: Hand, kind: str, text: str, count: int) -> Future:
-        """The word's ``Entry``, now or later. A word that is already there or on its way is not asked for again."""
+    def start(self, hand: Hand, kind: str, text: str, count: int, whole: bool = False) -> Future:
+        """The word's ``Entry``, now or later. A word that is already there or on its way is not asked for again.
+
+        ``whole`` words are written by the model in one go, even if they could be put together from pieces.
+        """
         with self.starting:
             entry = self.banks[hand.id].get(kind, text)
             if entry and entry.good_enough(count):
@@ -260,18 +243,30 @@ class Writer:
                 return ready
             key = (hand.id, kind, text, count)
             if key not in self.jobs:
-                in_parts = kind == "text" and is_long_word(text)
-                asked = None if in_parts else self.ask(hand, kind, text, count)
-                self.jobs[key] = self.pool.submit(self._finish, key, asked)
+                if not whole and (pieces := self.pieces_for(hand, kind, text)):
+                    self.jobs[key] = self.joiners.submit(self._finish, key, None, pieces)
+                else:
+                    self.jobs[key] = self.pool.submit(self._finish, key, self.ask(hand, kind, text, count))
             return self.jobs[key]
 
-    def _finish(self, key: tuple, asked) -> Entry:
+    def pieces_for(self, hand: Hand, kind: str, text: str) -> list[str] | None:
+        """What to put ``text`` together from, or None if the model should write it whole.
+
+        A long word is never written whole. Anything else is, unless all its pieces are there already.
+        """
+        pieces = cut(text) if kind == "text" else None
+        if pieces and (is_long_word(text) or all(self.banks[hand.id].get("piece", p) for p in pieces)):
+            return pieces
+        return None
+
+    def _finish(self, key: tuple, asked, pieces: list[str] | None = None) -> Entry:
         hand_id, kind, text, count = key
+        hand, options, doubtful = self.hands[hand_id], [], False
         try:
-            hand = self.hands[hand_id]
-            if asked is None:
-                options, doubtful = self.word_in_parts(hand, text, count), False
-            else:
+            if pieces:
+                options = self.join(hand, text, pieces, count)
+            if not options or (pieces and is_number(text) and not self.reads_right(text, options[0])):
+                asked = asked or self.ask(hand, kind, text, count)
                 options, doubtful = self.options(hand, kind, text, finished_replies(asked.result()), count)
             entry = Entry(kind, text, count, [[np.round(s, 1).tolist() for s in o] for o in options], doubtful)
             if options:

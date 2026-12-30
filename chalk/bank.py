@@ -18,7 +18,7 @@ VARIETY = 3  # how many versions of a word take turns when it comes up again
 
 @dataclass(frozen=True)
 class Entry:
-    kind: str  # "text" or "math"
+    kind: str  # "text", "math", or "piece" for a part of a word
     text: str
     count: int  # how many attempts these are the best of
     options: list  # the strokes of each version, best first

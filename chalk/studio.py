@@ -1,9 +1,9 @@
-"""Type something and get it back in handwriting, on a page in your browser.
+"""Type something, or ask a question, and get it back in handwriting, on a page in your browser.
 
     uv run python -m chalk.studio
 
-The page only works on this computer. What you type is sent to Tinker while you type, because the model runs there, and
-nowhere else.
+The page only works on this computer. What you type may be sent to Tinker while you type, because the models run there,
+and nowhere else.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import webbrowser
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from chalk.answer import NoAnswerError
 from chalk.model import ROOT
 from chalk.write import MAX_TEXT, split
 
@@ -26,7 +27,7 @@ FILES = {
 }
 
 
-def make_server(address: tuple[str, int], writer) -> ThreadingHTTPServer:
+def make_server(address: tuple[str, int], writer, tutor) -> ThreadingHTTPServer:
     listed = [{"id": hand.id, "name": hand.name, "strokes": hand.preview()} for hand in writer.hands.values()]
     previews = json.dumps(listed).encode()
 
@@ -58,7 +59,7 @@ def make_server(address: tuple[str, int], writer) -> ThreadingHTTPServer:
 
         def do_POST(self) -> None:
             # Browsers do not let another site send this content type without asking first, and we never agree.
-            pages = {"/write": self.write, "/prepare": self.prepare, "/prefer": self.prefer}
+            pages = {"/write": self.write, "/prepare": self.prepare, "/prefer": self.prefer, "/ask": self.ask}
             if not self.local() or self.path not in pages or self.headers.get("Content-Type") != "application/json":
                 return self.answer(404, "not found")
             try:
@@ -78,6 +79,20 @@ def make_server(address: tuple[str, int], writer) -> ThreadingHTTPServer:
         def prefer(self, hand, text: str, asked: dict) -> None:
             writer.prefer(hand, asked["kind"], text, asked["id"])
             self.answer(200, "remembered")
+
+        def ask(self, hand, text: str, asked: dict) -> None:
+            if not text.strip():
+                return self.answer(400, "Type a question first.")
+            try:
+                answer = tutor.answer(text)
+            except NoAnswerError:
+                return self.answer(422, "No answer came out of that. Try a smaller question.")
+            except Exception as error:
+                print(f"answering failed: {type(error).__name__}: {error}", flush=True)
+                return self.answer(502, "The model could not be reached. Check your connection and try again.")
+            if len(answer) > MAX_TEXT:
+                return self.answer(422, "The answer is too long for one page. Try a smaller question.")
+            self.answer(200, answer)
 
         def write(self, hand, text: str, asked: dict) -> None:
             count, items = ATTEMPTS[asked["quality"]], split(text)
@@ -111,10 +126,11 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8780)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
+    from chalk.answer import Tutor
     from chalk.write import Writer
 
     print("Getting ready, this takes a few seconds...", flush=True)
-    server = make_server(("127.0.0.1", args.port), Writer(args.run))
+    server = make_server(("127.0.0.1", args.port), Writer(args.run), Tutor())
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Ready: {url}\nPress Ctrl+C to stop.", flush=True)
     if not args.no_browser:

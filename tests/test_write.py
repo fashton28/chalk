@@ -10,11 +10,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from chalk.answer import NoAnswerError
 from chalk.bank import WordBank
 from chalk.hand import Piece
 from chalk.hands import Hand, brush_hands, load_hands, usual_gaps
+from chalk.pieces import cut
 from chalk.studio import make_server
-from chalk.write import Item, Writer, is_long_word, side_by_side, sit_on_line, split, tidy_latex, ways_to_split
+from chalk.write import Item, Writer, is_long_word, side_by_side, sit_on_line, split, tidy_latex
 
 
 def test_split_keeps_lines_and_math():
@@ -73,46 +75,18 @@ def test_parts_of_a_number_are_put_next_to_each_other():
     assert [s.tolist() for s in side_by_side([part, part], 4)] == [[[0, 0], [10, 5]], [[14, 0], [24, 5]]]
 
 
-def test_long_words_are_cut_in_two_ways():
-    for length in range(6, 30):
-        word = "abcdefghijklmnopqrstuvwxyzabcdefghij"[:length]
-        ways = ways_to_split(word)
-        assert ways[0] != ways[1]
-        for way in ways:
-            assert "".join(way) == word and all(2 <= len(part) <= 6 for part in way)
+def test_long_words():
     assert all(map(is_long_word, ["Friday", "couldn't", "well-read"]))
     assert not any(map(is_long_word, ["hello", "123456", "x2y2z2", "......"]))
 
 
-def test_long_words_are_put_together_from_parts(monkeypatch):
-    writer = Writer.__new__(Writer)
-    asked = []
-
-    def ask(hand, kind, text, count):
-        asked.append(text)
-        answer = Future()
-        answer.set_result(SimpleNamespace(sequences=[]))
-        return answer
-
-    monkeypatch.setattr(writer, "ask", ask, raising=False)
-    monkeypatch.setattr(writer, "rank", lambda *_: [[np.array([[0.0, 0.0], [10.0, 5.0]])]] * 5)
-    monkeypatch.setattr(writer, "in_order", lambda kind, text, drawings: drawings)
-    options = writer.word_in_parts(None, "Friday", 16)
-    assert sorted(asked) == sorted({part for way in ways_to_split("Friday") for part in way})
-    assert len(options) == 5
-    assert [s.tolist() for s in options[0]] == [[[0, 0], [10, 5]], [[20, 0], [30, 5]]]
-
-
-def test_numbers_are_checked_and_rewritten_in_parts(monkeypatch):
+def test_numbers_are_checked(monkeypatch):
     writer = Writer.__new__(Writer)
     monkeypatch.setattr(writer, "rank", lambda *_: ["whole"], raising=False)
-    monkeypatch.setattr(writer, "number_in_parts", lambda *_: ["parts"], raising=False)
-    right = {"parts"}
-    monkeypatch.setattr(writer, "reads_right", lambda _, strokes: strokes in right, raising=False)
+    monkeypatch.setattr(writer, "reads_right", lambda number, _: number == "12", raising=False)
     assert writer.options(None, "text", "word", [], 1) == (["whole"], False)
-    assert writer.options(None, "text", "0123", [], 1) == (["parts"], False)
-    right.clear()
-    assert writer.options(None, "text", "0123", [], 1) == (["whole"], True)
+    assert writer.options(None, "text", "12", [], 1) == (["whole"], False)
+    assert writer.options(None, "text", "13", [], 1) == (["whole"], True)
 
 
 class FakeWriter:
@@ -131,9 +105,16 @@ class FakeWriter:
             raise ValueError
 
 
+class FakeTutor:
+    def answer(self, question):
+        if question == "hard":
+            raise NoAnswerError
+        return "a" * 1501 if question == "long" else "It is $4$."
+
+
 @pytest.fixture
 def url():
-    server = make_server(("127.0.0.1", 0), FakeWriter())
+    server = make_server(("127.0.0.1", 0), FakeWriter(), FakeTutor())
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
@@ -205,6 +186,7 @@ def writer(tmp_path):
     writer = Writer.__new__(Writer)
     writer.hands, writer.banks = FakeWriter.hands, {"mine": WordBank(tmp_path / "words.jsonl")}
     writer.jobs, writer.starting, writer.pool = {}, threading.Lock(), ThreadPoolExecutor(8)
+    writer.joiners = ThreadPoolExecutor(8)
     writer.asked, writer.slow = [], threading.Event()
 
     def ask(hand, kind, text, count):
@@ -221,9 +203,12 @@ def writer(tmp_path):
         return [[np.array([[float(n), 0.0]])] for n in range(4)], False
 
     writer.ask, writer.options = ask, options
+    writer.in_order = lambda kind, text, drawings, careful=True: drawings
+    writer.reads_right = lambda number, strokes: number != "9999"
     yield writer
     writer.slow.set()
     writer.pool.shutdown()
+    writer.joiners.shutdown()
 
 
 def test_words_come_when_ready_and_are_asked_for_once(writer):
@@ -249,3 +234,42 @@ def test_a_failed_word_can_be_tried_again(writer):
         with pytest.raises(RuntimeError):
             list(writer.write(hand, split("fail"), 4))
     assert writer.asked == ["fail", "fail"] and not writer.jobs
+
+
+def test_long_words_are_joined_from_pieces_that_are_kept(writer):
+    hand = writer.hands["mine"]
+    [word] = writer.write(hand, split("Friday"), 4)
+    assert sorted(writer.asked) == sorted(cut("Friday")) and len(word["options"]) > 1
+    first = word["options"][0]
+    assert [stroke[0][0] for stroke in first] == [10.0 * n for n in range(len(first))]
+    writer.asked.clear()
+    list(writer.write(hand, split("Friday Fri day"), 4))
+    assert set(writer.asked) <= {"Fri", "day"} - set(cut("Friday"))
+
+
+def test_nothing_waits_for_the_model_once_its_pieces_are_there(writer):
+    hand = writer.hands["mine"]
+    for piece in {*cut("mug"), *cut("1234"), *cut("9999")}:
+        writer.start(hand, "piece", piece, 4).result()
+    writer.asked.clear()
+    list(writer.write(hand, split("mug 1234"), 4))
+    assert writer.asked == []
+    list(writer.write(hand, split("9999"), 4))  # could not be read back, so the model has a go
+    assert writer.asked == ["9999"]
+    writer.start(hand, "text", "mugs", 4, whole=True).result()
+    assert writer.asked[-1] == "mugs"
+
+
+def test_answers_questions(url):
+    def ask(question, **headers):
+        body = json.dumps({"text": question, "hand": "mine"}).encode()
+        headers = {"Content-Type": "application/json", **headers}
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{url}/ask", body, headers), timeout=5) as reply:
+                return reply.status, reply.read().decode()
+        except urllib.error.HTTPError as error:
+            return error.code, None
+
+    assert ask("2 + 2?") == (200, "It is $4$.")
+    assert [ask(q)[0] for q in (" ", "hard", "long")] == [400, 422, 422]
+    assert ask("2 + 2?", Host="evil.example")[0] == 404

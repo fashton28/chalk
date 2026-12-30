@@ -273,11 +273,31 @@ async function write(text, quality, signal) {
   if (!finished) throw new Error("The connection was lost before the end. Is chalk still running?");
 }
 
+// ---- Asking: a model answers in text, which can be checked and changed, and is then written like any other text ----
+let answered = null; // the question that the answer on the page belongs to
+const drafts = { text: "", ask: "" };
+const mode = () => chosen("mode");
+const mustAsk = () => mode() === "ask" && ($("question").value.trim() !== answered || !$("text").value.trim());
+
+function showMode() {
+  const asking = mode() === "ask";
+  $("asking").hidden = $("care").hidden = !asking;
+  $("writing").hidden = asking && answered === null;
+  $("label").textContent = asking ? "The answer, which you can edit" : "Write this by hand";
+  if (!running) $("go").textContent = mustAsk() ? "Answer by hand" : "Write it";
+}
+
+async function answer(question, signal) {
+  const reply = await post("/ask", { text: question, hand }, signal), text = await reply.text();
+  if (!reply.ok) throw new Error(text);
+  return text;
+}
+
 $("form").onsubmit = async (event) => {
   event.preventDefault();
   if (running) return running.abort();
-  const text = $("text").value;
-  if (!text.trim()) { say("Type something to write first.", true); return $("text").focus(); }
+  const asking = mustAsk(), field = $(asking ? "question" : "text"), question = $("question").value.trim();
+  if (!field.value.trim()) { say(asking ? "Type a question first." : "Type something to write first.", true); return field.focus(); }
   const control = running = new AbortController();
   words = [];
   ink.replaceChildren();
@@ -286,9 +306,16 @@ $("form").onsubmit = async (event) => {
   $("after").hidden = true;
   $("empty").hidden = true;
   $("go").textContent = "Stop";
-  say("Starting...");
+  for (const input of document.querySelectorAll('input[name="mode"]')) input.disabled = true;
+  say(asking ? "Working out the answer..." : "Starting...");
   try {
-    await write(text, chosen("quality"), control.signal);
+    if (asking) {
+      $("text").value = await answer(question, control.signal);
+      answered = question;
+      showMode();
+      say("Starting...");
+    }
+    await write($("text").value, chosen("quality"), control.signal);
     await penToFinish(control.signal);
     const missing = words.filter((w) => !w.options.length).map((w) => w.text);
     const doubtful = [...new Set(words.filter((w) => w.doubtful).map((w) => w.text))];
@@ -305,13 +332,26 @@ $("form").onsubmit = async (event) => {
     words = words.filter(isWritten);
     draw();
   }
-  $("go").textContent = "Write it";
-  $("after").hidden = $("empty").hidden = false;
+  for (const input of document.querySelectorAll('input[name="mode"]')) input.disabled = false;
+  showMode();
   $("after").hidden = !words.length;
   $("empty").hidden = words.length > 0;
 };
-$("text").onkeydown = (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) $("form").requestSubmit(); };
-$("text").oninput = headStart;
+$("text").onkeydown = $("question").onkeydown = (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) $("form").requestSubmit(); };
+$("text").oninput = () => { headStart(); showMode(); };
+$("question").oninput = showMode;
+let shown = "text";
+for (const input of document.querySelectorAll('input[name="mode"]')) {
+  input.onchange = () => { // each side keeps its own text
+    drafts[shown] = $("text").value;
+    shown = mode();
+    $("text").value = drafts[shown];
+    say("");
+    showMode();
+    $(shown === "ask" ? "question" : "text").focus();
+  };
+}
+showMode();
 for (const input of document.querySelectorAll('input[name="speed"]')) {
   input.checked = input.value === (localStorage.getItem("speed") ?? "natural");
   input.onchange = () => localStorage.setItem("speed", input.value);

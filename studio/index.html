@@ -9,9 +9,23 @@
 </head>
 <body>
 <form id="form">
-  <h1><label for="text">Write this by hand</label></h1>
+  <h1>chalk</h1>
+  <div id="modes" role="radiogroup" aria-label="What to write">
+    <label><input type="radio" name="mode" value="text" checked> My text</label>
+    <label><input type="radio" name="mode" value="ask"> Ask a question</label>
+  </div>
+  <div id="asking" hidden>
+    <label class="field" for="question">Your question</label>
+    <textarea id="question" maxlength="500" spellcheck="true" placeholder="How do I find the slope of a line?"></textarea>
+  </div>
+  <div id="writing">
+  <label class="field" for="text" id="label">Write this by hand</label>
   <textarea id="text" maxlength="1500" spellcheck="true" autofocus placeholder="Dear Sam, thank you for the lovely afternoon."></textarea>
-  <p class="hint">Put math between dollar signs, like <code>$x^2 + 1$</code>. Words are sent to Tinker as you type, for a head start.</p>
+  <p class="hint">Put math between dollar signs, like <code>$x^2 + 1$</code>. Math and new words may be sent to Tinker as you type.</p>
+  </div>
+  <p class="hint" id="care" hidden>A small model works out the answer. It can be wrong, so check it.</p>
+  <button id="go" type="submit">Write it</button>
+  <p id="status" role="status"></p>
   <fieldset id="hands">
     <legend>Handwriting</legend>
   </fieldset>
@@ -36,8 +50,6 @@
     <label><input type="radio" name="ink" value="#1f2937" checked> Black</label>
     <label><input type="radio" name="ink" value="#1d3fa8"> Blue</label>
   </fieldset>
-  <button id="go" type="submit">Write it</button>
-  <p id="status" role="status"></p>
 </form>
 <main>
   <div id="paper"><svg id="page" role="img" aria-label="The handwriting"></svg><p id="empty">The handwriting will appear here.</p></div>
