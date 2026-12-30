@@ -1,6 +1,6 @@
 """Pieces of one to three characters from which any word or number can be put together without asking the model.
 
-    uv run python -m chalk.pieces    # rebuilds studio/pieces.txt and studio/common.txt from data/dolly-download
+    uv run python -m chalk.pieces    # rebuilds lists/pieces.txt and lists/common.txt from data/dolly-download
 
 The model needs six seconds or more to answer, however short the word. Pieces that were written in advance are joined
 in a fraction of a second. Longer pieces would need fewer joins, but there are too many of them and the model misspells
@@ -16,8 +16,8 @@ from functools import lru_cache
 
 from chalk.model import ROOT
 
-LIST = ROOT / "studio/pieces.txt"
-COMMON = ROOT / "studio/common.txt"
+LIST = ROOT / "lists/pieces.txt"
+COMMON = ROOT / "lists/common.txt"
 LONGEST = 3
 SINGLES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'-.,:/%$+"
 ENDINGS = ["n't", "'s", "'re", "'ll", "'ve", "'m", "'d"]

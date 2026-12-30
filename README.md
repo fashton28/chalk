@@ -5,7 +5,7 @@
 
 chalk fine-tunes [Inkling 2 Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini), a small language model, to write as pen strokes.
 Show it a few samples of a person's writing and it carries on in their hand, with no training for that person.
-A web app turns this into whole pages, and can also answer a question and write the answer out.
+This repository is the engine: the stroke format, the training, and the code that turns text into strokes.
 
 **Contents:** [How it works](#how-it-works) · [Results](#results) · [Quick start](#quick-start) · [Train it yourself](#train-it-yourself) · [Code map](#code-map) · [Limits](#limits) · [Credits and licences](#credits-and-licences)
 
@@ -13,20 +13,23 @@ A web app turns this into whole pages, and can also answer a question and write 
 
 ```mermaid
 flowchart TD
-    page[Web page<br/>one moving pen]
+    you([Text and math])
+    question([A question])
     writer[Writer<br/>joins pieces, picks the clearest attempt]
     bank[(Saved words<br/>and pieces)]
     tutor[Inkling 2 Mini<br/>answers questions]
     hand[Inkling 2 Mini + LoRA<br/>writes pen strokes]
+    strokes([Pen strokes, in order])
 
-    page <-->|question, answer| tutor
-    page <-->|text, strokes| writer
+    question --> tutor -->|answer as text| writer
+    you --> writer
     writer <--> bank
     writer <-->|samples and new text,<br/>up to 16 attempts| hand
+    writer --> strokes
 
     classDef local fill:#e8edff,stroke:#1d3fa8,color:#1d2733
     classDef remote fill:#fff1d6,stroke:#b7791f,color:#1d2733
-    class page,writer,bank local
+    class writer,bank local
     class tutor,hand remote
 ```
 
@@ -45,7 +48,7 @@ Each stroke is one line, and each point on it is six digits: three for x and thr
 
 Inkling reads three digits as a single token, so a point costs exactly two.
 Points that barely change the shape are dropped first.
-The order of strokes and points is kept, which is what lets the page replay the writing like a pen.
+The order of strokes and points is kept, so the writing can be replayed like a pen.
 
 ### 2. The model learns to continue a hand
 
@@ -66,15 +69,15 @@ All of them train a rank 32 LoRA adapter and leave the original model unchanged.
 | `style` | 350 | English, and copying a person's style |
 | `big` | 2,500 | Everything together, remixed phrases, and ordinary questions to keep its other skills |
 
-### 3. A page is written word by word
+### 3. Text is written word by word
 
 Single attempts are often misspelled, and the model takes six seconds or more to answer.
-So the app asks for as little as possible, and checks what it gets.
+So the writer asks for as little as possible, and checks what it gets.
 
 ```mermaid
 flowchart TD
     w[Next word] --> k([Saved already?])
-    k -->|yes| pen[The pen writes it]
+    k -->|yes| pen[Its strokes]
     k -->|no| p([Can it be joined from saved pieces?])
     p -->|yes| j[Join them<br/>about 0.2 s] --> s[Save it] --> pen
     p -->|no: new math,<br/>unusual characters| m[Ask the model<br/>for up to 16 attempts] --> r[Readers pick<br/>the clearest] --> s
@@ -82,12 +85,12 @@ flowchart TD
 
 - **Pieces** are 2,038 fragments of one to three characters, such as `Fa` + `bi` + `an`, written in advance for each hand. Together they can spell any number, and any word without accents.
 - **Readers** are three small models: two versions of TrOCR for words, and TexTeller for math and numbers. They put the attempts in order, clearest first.
-- **Your choices count.** Click a word to swap it, and the version you settle on is used from then on.
+- **Every word comes in up to five versions.** `Writer.prefer` remembers which one you like best.
 
 ### 4. Questions go to a second model
 
-"Ask a question" sends the question to Inkling 2 Mini as it was *before* our training, and gives it time to think.
-Its answer appears as text you can edit, and is then written like any other text.
+`Tutor` sends a question to Inkling 2 Mini as it was *before* our training, and gives it time to think.
+Its answer is plain text with math between dollar signs, which can be written like any other text.
 Learning to handwrite cost our own model some of its math, so each model does what it is best at.
 
 ## Results
@@ -110,11 +113,27 @@ You need [uv](https://docs.astral.sh/uv/) and a [Tinker](https://tinker-console.
 ```bash
 uv sync
 cp .env.example .env          # then add your Tinker API key
-uv run python -m chalk.studio
 ```
 
-The last command opens the app at `http://127.0.0.1:8780`.
-It needs a trained model in `runs/big` and at least one hand in `data/`, and neither is in this repository.
+Then write something from Python:
+
+```python
+from chalk.answer import Tutor
+from chalk.write import Writer, split
+
+writer = Writer()
+hand = next(iter(writer.hands.values()))   # yours, if you added it
+
+for word in writer.write(hand, split("The area is $\pi r^2$."), count=16):
+    print(word["index"], word["options"][0])   # strokes of the best version, as [x, y] points
+
+print(Tutor().answer("How do I find the slope of a line?"))
+```
+
+Words arrive as soon as they are ready, so use `index` to put them in order.
+Each starts at x = 0 and stands on the line y = 0, and `hand.gaps` has the person's usual spaces between words.
+
+This needs a trained model in `runs/big` and at least one hand in `data/`, and neither is in this repository.
 [Train it yourself](#train-it-yourself) makes both.
 
 ### Add your handwriting
@@ -179,7 +198,7 @@ uv run python -m chalk.evaluate_mine --run big --run mine:50 --run mine
 ```
 
 With only 32 phrases to train on, this memorised them and made new writing slightly worse.
-Showing the samples to the general model, as the app does, works better until there are many more.
+Showing the samples to the general model, as the writer does, works better until there are many more.
 
 </details>
 
@@ -194,7 +213,7 @@ Showing the samples to the general model, as the app does, works better until th
 | [`chalk/pieces.py`](chalk/pieces.py), [`chalk/bank.py`](chalk/bank.py) | Cutting words into pieces, and keeping what was written |
 | [`chalk/reader.py`](chalk/reader.py) | The handwriting readers |
 | [`chalk/answer.py`](chalk/answer.py) | Answers to questions |
-| [`chalk/studio.py`](chalk/studio.py), [`studio/`](studio) | The web app and its server |
+| [`lists/`](lists) | The pieces, common words and BRUSH writers that are used |
 | [`chalk/collect.py`](chalk/collect.py), [`collect/`](collect) | The iPad page for samples |
 | [`benchmark/`](benchmark/README.md) | Fixed prompts and how results are judged |
 | [`site/`](site/index.html) | An explainer for newcomers, with a glossary and an encoder you can try |
@@ -212,13 +231,13 @@ uv run ruff check .
 - **New math** takes 10 to 20 seconds, because its layout cannot be joined from pieces.
 - **Joined-up hands** are harder to read, and joins between pieces sometimes show.
 - **Answers and spelling can be wrong.** Check anything that matters.
-- **Privacy.** The page only opens on your computer, but questions, math, words that cannot be joined and some handwriting samples are sent to Tinker.
+- **Privacy.** Questions, math, words that cannot be joined and some handwriting samples are sent to Tinker.
 - **Consent.** Only add someone's handwriting if they agree to it.
 
 ## Credits and licences
 
 The stroke format and the training recipe build on [inkling-mathhandwriting](https://github.com/pythonomar22/inkling-mathhandwriting), and [PenGPT](https://github.com/greydanus/pengpt) was a second starting point.
-chalk adds copying a person's hand, everyday English, whole pages, reusable pieces and answers.
+chalk adds copying a person's hand, everyday English, reusable pieces and answers.
 
 **Non-commercial use only.**
 [MathWriting](https://github.com/google-research/google-research/tree/master/mathwriting) is CC BY-NC-SA 4.0.

@@ -284,7 +284,7 @@ class Writer:
             self.start(hand, item.kind, item.text, count)
 
     def prefer(self, hand: Hand, kind: str, text: str, option: int) -> None:
-        """Remember which version of a word was chosen on the page. Raises ValueError if there is no such version."""
+        """Remember which version of a word was chosen. Raises ValueError if there is no such version."""
         entry = self.banks[hand.id].get(kind, text)
         if entry is None:
             raise ValueError("unknown word")

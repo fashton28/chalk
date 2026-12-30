@@ -1,7 +1,4 @@
-import json
 import threading
-import urllib.error
-import urllib.request
 from concurrent.futures import Future, ThreadPoolExecutor
 from types import SimpleNamespace
 
@@ -10,12 +7,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from chalk.answer import NoAnswerError
 from chalk.bank import WordBank
 from chalk.hand import Piece
 from chalk.hands import Hand, brush_hands, load_hands, usual_gaps
 from chalk.pieces import cut
-from chalk.studio import make_server
 from chalk.write import Item, Writer, is_long_word, side_by_side, sit_on_line, split, tidy_latex
 
 
@@ -89,73 +84,6 @@ def test_numbers_are_checked(monkeypatch):
     assert writer.options(None, "text", "13", [], 1) == (["whole"], True)
 
 
-class FakeWriter:
-    hands = {"mine": Hand("mine", "Yours", [Piece("Hi", [np.array([[0.0, 0.0], [30.0, 9.0]])])], 1.0, [50.0])}  # noqa: RUF012
-
-    def write(self, hand, items, count):
-        if items[0].text == "break":
-            raise RuntimeError
-        yield {"index": 0, "options": [], "count": count}
-
-    def prepare(self, hand, items, count):
-        self.prepared = [item.text for item in items]
-
-    def prefer(self, hand, kind, text, option):
-        if option != 3:
-            raise ValueError
-
-
-class FakeTutor:
-    def answer(self, question):
-        if question == "hard":
-            raise NoAnswerError
-        return "a" * 1501 if question == "long" else "It is $4$."
-
-
-@pytest.fixture
-def url():
-    server = make_server(("127.0.0.1", 0), FakeWriter(), FakeTutor())
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}"
-    server.shutdown()
-    server.server_close()
-
-
-def post(url, body, page="write", **headers):
-    headers = {"Content-Type": "application/json", **headers}
-    try:
-        with urllib.request.urlopen(urllib.request.Request(f"{url}/{page}", body, headers), timeout=5) as reply:
-            lines = reply.read().splitlines()
-            return reply.status, [json.loads(line) for line in lines] if page == "write" else None
-    except urllib.error.HTTPError as error:
-        return error.code, None
-
-
-def test_streams_words(url):
-    asked = {"text": "hi", "quality": "best", "hand": "mine"}
-    status, [first, word, last] = post(url, json.dumps(asked).encode())
-    assert status == 200 and [i["text"] for i in first["items"]] == ["hi"]
-    assert word["count"] == 16 and last == {"done": True}
-    assert "error" in post(url, json.dumps({**asked, "text": "break"}).encode())[1][-1]
-
-
-def test_refuses_bad_requests_and_other_sites(url):
-    asked = {"text": "hi", "quality": "best", "hand": "mine"}
-    good = json.dumps(asked).encode()
-    assert post(url, good, Host="evil.example")[0] == 404
-    assert post(url, good, **{"Content-Type": "text/plain"})[0] == 404
-    for change in ({"text": " "}, {"text": 5}, {"text": "a" * 1501}, {"quality": "?"}, {"hand": "nobody"}):
-        assert post(url, json.dumps({**asked, **change}).encode())[0] == 400
-    for body in (b"{", b"[]", b"{}"):
-        assert post(url, body)[0] == 400
-
-
-def test_lists_the_hands(url):
-    with urllib.request.urlopen(f"{url}/hands", timeout=5) as reply:
-        [hand] = json.loads(reply.read())
-    assert hand["id"] == "mine" and hand["name"] == "Yours" and len(hand["strokes"]) == 1
-
-
 def test_usual_gaps():
     piece = Piece("a b", [np.array([[0.0, 0.0], [10.0, 0.0]]), np.array([[30.0, 0.0], [40.0, 0.0]])])
     assert usual_gaps([(piece, [0, 1])], 2.0) == [40.0]
@@ -171,20 +99,13 @@ def test_brush_hands_keep_the_chosen_order(tmp_path):
         load_hands(tmp_path / "none", tmp_path / "none.parquet")
 
 
-def test_head_start_and_favourites(url):
-    asked = {"text": "hi there", "quality": "best", "hand": "mine"}
-    assert post(url, json.dumps(asked).encode(), "prepare")[0] == 202
-    choice = {"text": "hi", "kind": "text", "hand": "mine", "id": 3}
-    assert post(url, json.dumps(choice).encode(), "prefer")[0] == 200
-    assert post(url, json.dumps({**choice, "id": 9}).encode(), "prefer")[0] == 400
-    for page in ("prepare", "prefer"):
-        assert post(url, json.dumps(asked).encode(), page, Host="evil.example")[0] == 404
+HANDS = {"mine": Hand("mine", "Yours", [Piece("Hi", [np.array([[0.0, 0.0], [30.0, 9.0]])])], 1.0, [50.0])}
 
 
 @pytest.fixture
 def writer(tmp_path):
     writer = Writer.__new__(Writer)
-    writer.hands, writer.banks = FakeWriter.hands, {"mine": WordBank(tmp_path / "words.jsonl")}
+    writer.hands, writer.banks = HANDS, {"mine": WordBank(tmp_path / "words.jsonl")}
     writer.jobs, writer.starting, writer.pool = {}, threading.Lock(), ThreadPoolExecutor(8)
     writer.joiners = ThreadPoolExecutor(8)
     writer.asked, writer.slow = [], threading.Event()
@@ -258,18 +179,3 @@ def test_nothing_waits_for_the_model_once_its_pieces_are_there(writer):
     assert writer.asked == ["9999"]
     writer.start(hand, "text", "mugs", 4, whole=True).result()
     assert writer.asked[-1] == "mugs"
-
-
-def test_answers_questions(url):
-    def ask(question, **headers):
-        body = json.dumps({"text": question, "hand": "mine"}).encode()
-        headers = {"Content-Type": "application/json", **headers}
-        try:
-            with urllib.request.urlopen(urllib.request.Request(f"{url}/ask", body, headers), timeout=5) as reply:
-                return reply.status, reply.read().decode()
-        except urllib.error.HTTPError as error:
-            return error.code, None
-
-    assert ask("2 + 2?") == (200, "It is $4$.")
-    assert [ask(q)[0] for q in (" ", "hard", "long")] == [400, 422, 422]
-    assert ask("2 + 2?", Host="evil.example")[0] == 404

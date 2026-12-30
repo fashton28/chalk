@@ -1,4 +1,4 @@
-"""The hands the studio can write in: yours, and some of the people from BRUSH that the model learned from.
+"""The hands chalk can write in: yours, and some of the people from BRUSH that the model learned from.
 
 Every hand works the same way. The model is shown samples of it and goes on in the same style, so adding one takes no
 training. BRUSH writers are known only by a number, and their writing is for non-commercial use.
@@ -87,7 +87,7 @@ def brush_hands(data: Path, chosen: list[dict]) -> list[Hand]:
 
 def load_hands(mine: Path = ROOT / "data/mine", brush: Path = ROOT / "data/brush/train.parquet") -> dict[str, Hand]:
     """Every hand by its id, yours first."""
-    chosen = json.loads((ROOT / "studio/hands.json").read_text())
+    chosen = json.loads((ROOT / "lists/hands.json").read_text())
     hands = [*filter(None, [my_hand(mine)]), *brush_hands(brush, chosen)]
     if not hands:
         raise SystemExit("There is no handwriting to copy yet. Run chalk.collect or chalk.brush first.")

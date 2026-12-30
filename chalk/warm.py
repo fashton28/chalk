@@ -4,7 +4,7 @@
     uv run python -m chalk.warm --hand all --first 100
 
 With all pieces there, no word or number has to wait for the model any more. Common short words are also written whole,
-which looks a little better. It can run while the studio is open, and picks up where it stopped.
+which looks a little better. It picks up where it stopped.
 """
 
 from __future__ import annotations
