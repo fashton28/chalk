@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Your handwriting</title>
+<style>
+:root { color-scheme: light; --text: #1d2733; --soft: #566272; --line: #d9dfe5; --ink: #1d3fa8; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+body { display: flex; flex-direction: column; background: #f4f6f8; color: var(--text); font: 17px/1.5 system-ui, -apple-system, sans-serif;
+  -webkit-user-select: none; user-select: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+header { display: flex; justify-content: space-between; gap: 16px; padding: 14px 24px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#status.bad { color: #b42318; font-weight: 600; }
+#prompt { min-height: 132px; display: grid; place-content: center; text-align: center; padding: 0 24px 12px; font-size: 34px; line-height: 1.25; }
+#prompt math { font-size: 38px; }
+#page { flex: 1; min-height: 220px; max-height: 460px; margin: 0 24px; position: relative; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#baseline { position: absolute; left: 0; right: 0; top: 62%; border-top: 2px solid #c3d0f5; pointer-events: none; }
+.math #baseline { display: none; }
+footer { display: flex; gap: 12px; padding: 20px 24px; }
+button { font: inherit; min-height: 48px; padding: 0 22px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: inherit; }
+button:disabled { opacity: .4; }
+#next { margin-left: auto; background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+<header><span id="count"></span><span id="status" role="status">Write as you normally would, on the line. Don't try to be neat.</span></header>
+<div id="prompt"></div>
+<div id="page"><div id="baseline"></div><canvas id="pad" aria-label="Writing area"></canvas></div>
+<footer>
+  <button id="back" type="button">Back</button>
+  <button id="undo" type="button">Undo stroke</button>
+  <button id="clear" type="button">Clear</button>
+  <button id="next" type="button">Save and next</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id), pad = $("pad"), context = pad.getContext("2d");
+let prompts = [], at = 0, strokes = [], active = null, sawPen = false, busy = false;
+
+function say(message, bad) { $("status").textContent = message; $("status").classList.toggle("bad", !!bad); }
+
+function paint() {
+  const ratio = devicePixelRatio || 1;
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, pad.width, pad.height);
+  context.strokeStyle = "#1d2733";
+  context.lineWidth = 2.5;
+  context.lineCap = context.lineJoin = "round";
+  for (const stroke of strokes) {
+    context.beginPath();
+    context.moveTo(stroke[0][0], stroke[0][1]);
+    for (const [x, y] of stroke) context.lineTo(x, y);
+    context.stroke();
+  }
+  $("undo").disabled = $("clear").disabled = !strokes.length;
+  $("next").disabled = busy || (!strokes.length && !prompts[at]?.done);
+  $("back").disabled = busy || at === 0;
+}
+function size() {
+  const ratio = devicePixelRatio || 1;
+  pad.width = Math.round(pad.clientWidth * ratio);
+  pad.height = Math.round(pad.clientHeight * ratio);
+  paint();
+}
+function show() {
+  const prompt = prompts[at];
+  strokes = [];
+  active = null;
+  if (!prompt) {
+    $("prompt").textContent = "All done, thank you.";
+    $("count").textContent = `${prompts.length} of ${prompts.length}`;
+    say("Your writing is saved on your Mac. You can close this page.");
+    $("page").hidden = true;
+  } else {
+    $("page").hidden = false;
+    document.body.classList.toggle("math", prompt.kind === "math");
+    if (prompt.show) $("prompt").innerHTML = prompt.show; else $("prompt").textContent = prompt.text;
+    $("count").textContent = `${at + 1} of ${prompts.length}`;
+    if (prompt.done) say("Already saved. Write it again to replace it, or go on.");
+    else say(prompt.kind === "math" ? "Write as you normally would, at any size." : "Write as you normally would, on the line. Don't try to be neat.");
+  }
+  paint();
+}
+function point(event) {
+  const box = pad.getBoundingClientRect(), round = (v) => Math.round(v * 100) / 100;
+  return [round(event.clientX - box.left), round(event.clientY - box.top), Math.round(event.timeStamp), round(event.pressure)];
+}
+pad.addEventListener("pointerdown", (event) => {
+  sawPen ||= event.pointerType === "pen";
+  if (busy || active || event.button || (sawPen && event.pointerType === "touch")) return; // a resting palm
+  event.preventDefault();
+  try { pad.setPointerCapture(event.pointerId); } catch { /* already lifted */ }
+  active = { id: event.pointerId, points: [point(event)] };
+  strokes.push(active.points);
+  paint();
+});
+pad.addEventListener("pointermove", (event) => {
+  if (event.pointerId !== active?.id) return;
+  const moves = event.getCoalescedEvents?.() ?? [];
+  for (const move of moves.length ? moves : [event]) active.points.push(point(move));
+  paint();
+});
+for (const name of ["pointerup", "pointercancel"])
+  pad.addEventListener(name, (event) => { if (event.pointerId === active?.id) active = null; });
+for (const name of ["touchstart", "touchmove"]) pad.addEventListener(name, (e) => e.preventDefault(), { passive: false });
+
+$("undo").onclick = () => { strokes.pop(); paint(); };
+$("clear").onclick = () => { strokes = []; paint(); };
+$("back").onclick = () => { at--; show(); };
+$("next").onclick = async () => {
+  if (strokes.length) {
+    busy = true;
+    paint();
+    try {
+      const body = { id: prompts[at].id, strokes, width: pad.clientWidth, height: pad.clientHeight, baseline: $("baseline").offsetTop };
+      const reply = await fetch("piece", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!reply.ok) throw new Error(await reply.text());
+      prompts[at].done = true;
+    } catch (error) {
+      busy = false;
+      say("Not saved. Check that your Mac is awake and on the same Wi-Fi, then try again.", true);
+      paint();
+      return;
+    }
+    busy = false;
+  }
+  at++;
+  show();
+};
+new ResizeObserver(size).observe(pad);
+fetch("prompts").then((r) => r.json()).then((list) => {
+  prompts = list;
+  const first = prompts.findIndex((p) => !p.done);
+  at = first < 0 ? prompts.length : first;
+  show();
+}).catch(() => say("Could not load the prompts. Check the link and reload.", true));
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chalk - write it by hand</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<form id="form">
+  <h1><label for="text">Write this by hand</label></h1>
+  <textarea id="text" maxlength="1500" spellcheck="true" autofocus placeholder="Dear Sam, thank you for the lovely afternoon."></textarea>
+  <p class="hint">Put math between dollar signs, like <code>$x^2 + 1$</code>. Words are sent to Tinker as you type, for a head start.</p>
+  <fieldset id="hands">
+    <legend>Handwriting</legend>
+  </fieldset>
+  <fieldset>
+    <legend>Quality</legend>
+    <label><input type="radio" name="quality" value="best" checked> Best</label>
+    <label><input type="radio" name="quality" value="quick"> Quick</label>
+  </fieldset>
+  <fieldset>
+    <legend>Pen</legend>
+    <label><input type="radio" name="speed" value="natural" checked> Natural</label>
+    <label><input type="radio" name="speed" value="fast"> Fast</label>
+    <label><input type="radio" name="speed" value="instant"> Instant</label>
+  </fieldset>
+  <fieldset>
+    <legend>Paper</legend>
+    <label><input type="radio" name="paper" value="plain" checked> Plain</label>
+    <label><input type="radio" name="paper" value="lined"> Lined</label>
+  </fieldset>
+  <fieldset>
+    <legend>Ink</legend>
+    <label><input type="radio" name="ink" value="#1f2937" checked> Black</label>
+    <label><input type="radio" name="ink" value="#1d3fa8"> Blue</label>
+  </fieldset>
+  <button id="go" type="submit">Write it</button>
+  <p id="status" role="status"></p>
+</form>
+<main>
+  <div id="paper"><svg id="page" role="img" aria-label="The handwriting"></svg><p id="empty">The handwriting will appear here.</p></div>
+  <div id="after" hidden>
+    <span>Click a word to try another version of it.</span>
+    <button id="png" type="button">Save picture</button>
+    <button id="svg" type="button">Save SVG</button>
+  </div>
+</main>
+<script src="studio.js"></script>
+</body>
+</html>

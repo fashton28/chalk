@@ -1,0 +1,14 @@
+[
+  { "writer": "14", "name": "Quick and neat" },
+  { "writer": "42", "name": "Slanted print" },
+  { "writer": "37", "name": "Round and open" },
+  { "writer": "133", "name": "Wide print" },
+  { "writer": "127", "name": "Tall and narrow" },
+  { "writer": "84", "name": "Light slant" },
+  { "writer": "1", "name": "Steep slant" },
+  { "writer": "139", "name": "Airy" },
+  { "writer": "33", "name": "Curly" },
+  { "writer": "58", "name": "Compact joined-up" },
+  { "writer": "64", "name": "Slanted joined-up" },
+  { "writer": "154", "name": "Loose joined-up" }
+]

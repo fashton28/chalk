@@ -1,0 +1,51 @@
+:root { color-scheme: light dark; --bg: #f4f6f8; --panel: #fff; --text: #1d2733; --soft: #566272; --line: #d9dfe5; --accent: #1d3fa8; --on-accent: #fff; --bad: #b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14181d; --panel: #1c2229; --text: #e4e8ec; --soft: #a0abb7; --line: #323a44; --accent: #9db4ff; --on-accent: #14181d; --bad: #ff9b8f; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 360px 1fr; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+form { position: sticky; top: 0; align-self: start; min-height: 100vh; padding: 28px 24px; background: var(--panel); border-right: 1px solid var(--line); }
+h1 { margin: 0 0 12px; font-size: 20px; line-height: 1.3; }
+textarea { display: block; width: 100%; height: 170px; resize: vertical; padding: 12px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.hint { margin: 8px 0 20px; color: var(--soft); font-size: 14px; }
+code { font: 13px ui-monospace, "SF Mono", Menlo, monospace; }
+fieldset { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 0; border: 0; }
+legend { float: left; width: 64px; padding: 0; color: var(--soft); }
+fieldset label { min-width: 74px; white-space: nowrap; cursor: pointer; }
+input[type="radio"] { margin: 0 4px 0 0; accent-color: var(--accent); vertical-align: -1px; }
+#hands { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 300px; margin-bottom: 12px; padding: 2px; overflow-y: auto; }
+#hands legend { float: none; width: auto; margin-bottom: 6px; padding: 0; }
+#hands label { position: relative; width: auto; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.3; }
+#hands label:hover { border-color: var(--accent); }
+#hands label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+#hands label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+#hands input { position: absolute; opacity: 0; pointer-events: none; }
+#hands svg { display: block; width: 100%; height: 34px; margin-bottom: 4px; }
+#hands path { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+#go { width: 100%; margin-top: 16px; padding: 11px; font-weight: 600; color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+#status { min-height: 1.5em; margin: 12px 0 0; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; }
+#status.bad { color: var(--bad); }
+main { min-width: 0; padding: 28px; }
+#paper { position: relative; max-width: 980px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+#page { display: block; width: 100%; height: auto; }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; color: #566272; }
+#after { max-width: 980px; margin: 16px auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#after span { margin-right: auto; color: var(--soft); font-size: 15px; }
+.waiting { fill: transparent; }
+.next .waiting { fill: #dde3ea; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.word { cursor: pointer; }
+.word .hit { fill: transparent; }
+.word:hover .hit, .word:focus-visible .hit { fill: #1d3fa814; }
+.word:focus { outline: none; }
+@media (max-width: 860px) {
+  body { grid-template-columns: 1fr; }
+  form { position: static; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); padding: 20px; }
+  textarea { height: 140px; }
+  main { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .next .waiting { animation: none; } }

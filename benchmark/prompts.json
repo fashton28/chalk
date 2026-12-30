@@ -1,0 +1,17 @@
+[
+  {"id": "word", "kind": "text", "text": "hello"},
+  {"id": "name", "kind": "text", "text": "Dear Fabian,"},
+  {"id": "pangram", "kind": "text", "text": "The quick brown fox jumps over the lazy dog."},
+  {"id": "capitals", "kind": "text", "text": "Meet Quinn at Park Station, Zurich"},
+  {"id": "digits", "kind": "text", "text": "Call 555 0123 before 6:45 on 28/09"},
+  {"id": "punctuation", "kind": "text", "text": "Wait, really? Yes! It's \"done\" (finally)."},
+  {"id": "note", "kind": "text", "text": "Don't forget to buy milk, eggs and bread on the way home."},
+  {"id": "paragraph", "kind": "text", "text": "I walked down to the river this morning. The water was still and the far bank was lost in fog. By noon it had cleared, and I could see all the way to the bridge."},
+  {"id": "list", "kind": "text", "text": "To do:\n1. Water the plants\n2. Post the letter\n3. Ring Mum"},
+  {"id": "linear", "kind": "math", "text": "3x + 7 = 22"},
+  {"id": "quadratic", "kind": "math", "text": "x = \\frac{-b \\pm \\sqrt{b^{2} - 4ac}}{2a}"},
+  {"id": "integral", "kind": "math", "text": "\\int_{0}^{1} x^{2} \\, dx = \\frac{1}{3}"},
+  {"id": "sum", "kind": "math", "text": "\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}"},
+  {"id": "greek", "kind": "math", "text": "\\alpha + \\beta = \\pi - \\theta"},
+  {"id": "mixed", "kind": "mixed", "text": "The area of a circle is $A = \\pi r^{2}$, so doubling $r$ gives four times the area."}
+]

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How chalk works</title>
+<meta name="description" content="How chalk teaches a language model to write in your handwriting, with every term explained.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="name" href="#top">chalk</a>
+  <nav aria-label="Sections">
+    <a href="#encoder">Encoder</a>
+    <a href="#training">Training</a>
+    <a href="#style">Your hand</a>
+    <a href="#plan">Plan</a>
+    <a href="#glossary">Glossary</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="intro">
+    <h1>Teaching a language model to write in your handwriting</h1>
+    <p>Language models read and write text. Handwriting is a pen moving across a page. chalk turns pen movements into text, then trains an existing model, Inkling 2 Mini, on many examples of that text. Give it a few samples of your writing and something new to write, and it should answer with pen strokes that look like yours.</p>
+    <p>This page explains each part, assuming you have never trained a model. Words with a <a class="term" href="#g-token">dotted underline</a> link to the glossary.</p>
+  </section>
+
+  <section id="parts">
+    <h2>The parts</h2>
+    <ol class="flow">
+      <li><strong>iPad</strong><span>records where the pen goes</span></li>
+      <li><strong>Encoder</strong><span>turns strokes into digits</span></li>
+      <li class="model"><strong>Inkling + LoRA</strong><span>reads your samples, writes new digits</span></li>
+      <li><strong>Decoder</strong><span>turns digits back into strokes</span></li>
+      <li><strong>Drawing</strong><span>new words in your hand</span></li>
+    </ol>
+    <p>Only the middle part learns. The <a class="term" href="#g-encoder">encoder</a> and <a class="term" href="#g-encoder">decoder</a> are ordinary code with fixed rules. The decoder undoes the encoder, apart from a little fine detail that is dropped to save space. We are not designing a new neural network: Inkling stays as it is, and we train a small add-on called a <a class="term" href="#g-lora">LoRA adapter</a>.</p>
+  </section>
+
+  <section id="encoder">
+    <h2>The encoder</h2>
+    <p>Write something in the first box. The second shows what the model would receive.</p>
+
+    <div class="demo">
+      <div class="pane">
+        <div class="pane-head"><h3>Your pen</h3><button id="clear" type="button">Clear</button></div>
+        <canvas id="pad" aria-label="Drawing area. Draw with a pen, finger or mouse."></canvas>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><h3>After encoding</h3><span id="counts" aria-live="polite"></span></div>
+        <svg id="kept" role="img" aria-label="The encoded strokes, with a dot at each point that was kept"></svg>
+      </div>
+      <div class="controls">
+        <label for="tolerance">Tolerance <output id="tolerance-value" for="tolerance">1.5</output></label>
+        <input id="tolerance" type="range" min="0" max="8" step="0.5" value="1.5">
+        <span>Higher keeps fewer points and loses more shape. chalk uses 1.5.</span>
+      </div>
+      <pre id="text" tabindex="0" aria-label="Encoded text, one line per stroke"></pre>
+    </div>
+
+    <ol class="steps">
+      <li><strong>Resize.</strong> The drawing is moved to the top left of a 1000 by 1000 page and scaled so a typical stroke is 60 units long. When we have several samples from one person, they all share one scale, so writing large or small stays part of their style.</li>
+      <li><strong>Thin out.</strong> An iPad records far more points than a shape needs. A straight line only needs its two ends. Points closer than the tolerance to the simplified line are dropped.</li>
+      <li><strong>Write as digits.</strong> Each point becomes six digits, three for x and three for y. So <code>010010070010</code> is a line from (10, 10) to (70, 10). Each stroke gets its own line of text.</li>
+    </ol>
+    <p>Three digits is a deliberate choice. Inkling's <a class="term" href="#g-token">tokenizer</a> reads digits in groups of three, so every coordinate is exactly one token and every point is two. Across 300 sample recordings, thinning kept 25,976 of 109,442 points, and a typical expression came to 177 tokens.</p>
+  </section>
+
+  <section id="training">
+    <h2>Training</h2>
+    <p>A language model does one thing: given some tokens, it predicts the next one. Training shows it the right next token and adjusts it slightly so that token becomes more likely. Here is a shortened training example, split into tokens.</p>
+    <p class="tokens" aria-label="A training example split into tokens">
+      <span>Hand</span><span>write</span><span>:</span><span>&nbsp;x</span><span class="t">010</span><span class="t">010</span><span class="t">070</span><span class="t">010</span><span class="t">end</span>
+    </p>
+    <p class="key"><span class="swatch"></span> given to the model <span class="swatch t"></span> what it is graded on</p>
+    <p>The prompt is not graded. That is called <a class="term" href="#g-mask">masking</a>: we want the model to learn to write strokes, not to learn to ask for them. One round of training goes like this:</p>
+    <ol class="steps">
+      <li><strong>Predict.</strong> The model gives a probability to every possible next token.</li>
+      <li><strong>Score.</strong> The <a class="term" href="#g-loss">loss</a> measures how surprised it was by the correct token. Lower is better.</li>
+      <li><strong>Adjust.</strong> Every number in the adapter is nudged in the direction that lowers the loss. The <a class="term" href="#g-lr">learning rate</a> sets how big the nudge is.</li>
+    </ol>
+    <p>Then it repeats with the next <a class="term" href="#g-batch">batch</a>, thousands of times. The model is too large for a laptop, so this runs on <a class="term" href="#g-tinker">Tinker</a>. Our code sends examples and says when to adjust, and their GPUs do the arithmetic.</p>
+  </section>
+
+  <section id="style">
+    <h2>Learning your handwriting</h2>
+    <p>This is the hard part. The big public collection of handwritten math, MathWriting, does not say who wrote what. It can teach a model to write, but not to write like a particular person. For that we need collections that label the writer, and two ways to use them.</p>
+    <div class="two">
+      <div>
+        <h3>Show samples in the prompt</h3>
+        <p>We train on examples of the form "here are three things this person wrote, now write a fourth". The model learns that the fourth should match the first three. After that it can try anyone's hand straight away, with no extra training.</p>
+      </div>
+      <div>
+        <h3>Train a little more on you</h3>
+        <p>We continue training on your own samples. This may match you more closely, but each person needs their own short training run, and too few samples can make the model copy them instead of learning from them.</p>
+      </div>
+    </div>
+    <p>We will build the first, then test whether the second improves on it. The first has good evidence behind it: a project called PenGPT found that training on several words by the same writer at once is what lets a model pick up a new hand.</p>
+    <p>One open question is symbols. The collections with writer labels are English text, so your style may carry over to letters and digits but not to signs such as ∫ or √. Your iPad samples will include those signs.</p>
+  </section>
+
+  <section id="plan">
+    <h2>The plan</h2>
+    <table>
+      <thead><tr><th scope="col">Step</th><th scope="col">What we do</th><th scope="col">Done when</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1. Check the pipeline</th><td>Build the encoder, then make the model memorise 50 drawings.</td><td>It reproduces them. If it cannot, something is broken.</td></tr>
+        <tr><th scope="row">2. Write in general</th><td>Train on MathWriting, with ordinary chat mixed in so it keeps its other skills.</td><td>About 66% of new expressions are read back correctly, the figure the project we are following reached.</td></tr>
+        <tr><th scope="row">3. Write like anyone</th><td>Train on groups of samples by the same writer.</td><td>It matches writers it never trained on, and stays readable.</td></tr>
+        <tr><th scope="row">4. Write like you</th><td>Collect your iPad samples and compare the two approaches above.</td><td>We know which looks more like you.</td></tr>
+        <tr><th scope="row">5. Polish</th><td>Teach it to prefer its better attempts, scored on both readability and style.</td><td>Side by side, the new version wins.</td></tr>
+      </tbody>
+    </table>
+    <h3 class="final">The final test</h3>
+    <p>You type a prompt and the model writes it in handwriting. We use the same 15 prompts for every version, from a single word to a full paragraph and the quadratic formula, and none of them appear in training. A result is good if a separate reader can read it back, if you struggle to tell it from your own writing, and if long text stays on neat lines.</p>
+    <p>The handwriting collections we plan to use allow only non-commercial use, and one of them, BRUSH, extends that to any model trained on it.</p>
+  </section>
+
+  <section id="glossary">
+    <h2>Glossary</h2>
+    <h3>The model</h3>
+    <dl>
+      <div id="g-weights"><dt>Weights (parameters)</dt><dd>The numbers inside a model that decide what it outputs. Training means changing them. Inkling 2 Mini has 26.4 billion.</dd></div>
+      <div id="g-token"><dt>Token, tokenizer</dt><dd>A token is the chunk of text a model reads or writes at a time: a word, part of a word, or here a three-digit number. The tokenizer does the splitting. Training is priced per token.</dd></div>
+      <div id="g-prompt"><dt>Prompt</dt><dd>The text you give the model before it answers.</dd></div>
+      <div id="g-sampling"><dt>Sampling, temperature</dt><dd>Sampling is picking each next token from the model's probabilities. Temperature sets how adventurous the pick is. At 0 it always takes the most likely token, so the same prompt gives essentially the same drawing.</dd></div>
+      <div id="g-context"><dt>In-context learning</dt><dd>Picking something up from examples in the prompt, without changing any weights.</dd></div>
+    </dl>
+    <h3>Our code</h3>
+    <dl>
+      <div id="g-stroke"><dt>Stroke</dt><dd>Everything the pen draws between touching the page and lifting off. An equals sign is two strokes.</dd></div>
+      <div id="g-encoder"><dt>Encoder, decoder</dt><dd>The encoder turns strokes into text and the decoder turns text back into strokes. Elsewhere in machine learning, "encoder" often means a neural network. Ours is a short set of fixed rules.</dd></div>
+      <div id="g-tolerance"><dt>Tolerance</dt><dd>How far the simplified line may stray from the original, in page units, before a point has to be kept.</dd></div>
+    </dl>
+    <h3>Training</h3>
+    <dl>
+      <div id="g-pretraining"><dt>Pre-training</dt><dd>The first, enormous training run that teaches a model language in general. Thinking Machines has done this for us.</dd></div>
+      <div id="g-finetuning"><dt>Post-training, fine-tuning</dt><dd>Further training of a finished model. Post-training is the broad term for everything after pre-training. Fine-tuning usually means adapting a model to a particular job, as we are doing.</dd></div>
+      <div id="g-sft"><dt>Supervised fine-tuning (SFT)</dt><dd>Fine-tuning on pairs of a prompt and the right answer. Steps 1 to 3 use this.</dd></div>
+      <div id="g-lora"><dt>LoRA adapter, rank</dt><dd>A small set of extra weights added to a model. Only these are trained and the original weights stay frozen, which is much cheaper. The rank sets the size of the adapter: higher can learn more, but costs more memory.</dd></div>
+      <div id="g-loss"><dt>Loss</dt><dd>A score for how wrong the model was. If it gave the correct token a probability of 1, the loss is 0. At a probability of one half it is about 0.69.</dd></div>
+      <div id="g-mask"><dt>Loss mask</dt><dd>Marks which tokens count towards the loss. We count the strokes and ignore the prompt.</dd></div>
+      <div id="g-batch"><dt>Batch, step</dt><dd>A batch is the group of examples looked at together. A step is one adjustment of the weights, made after one batch.</dd></div>
+      <div id="g-lr"><dt>Learning rate</dt><dd>How far the weights move at each step. Too high and the model forgets other skills or falls apart. Too low and it barely learns.</dd></div>
+      <div id="g-checkpoint"><dt>Checkpoint</dt><dd>A saved copy of the weights partway through training.</dd></div>
+      <div id="g-tinker"><dt>Tinker</dt><dd>Thinking Machines' service for training models on their GPUs from code running on your own computer.</dd></div>
+      <div id="g-preference"><dt>Preference training</dt><dd>Showing the model two of its own attempts and teaching it to favour the better one. Step 5 uses this.</dd></div>
+    </dl>
+    <h3>Checking the result</h3>
+    <dl>
+      <div id="g-overfitting"><dt>Overfitting</dt><dd>Memorising the training examples instead of learning the pattern behind them. It is usually a failure. In step 1 we cause it on purpose, as a test.</dd></div>
+      <div id="g-heldout"><dt>Held-out data</dt><dd>Examples kept away from training and used only for testing. For handwriting style, we hold out entire writers.</dd></div>
+      <div id="g-legibility"><dt>Legibility score</dt><dd>How often a separate handwriting reader reads the model's drawing back as the right text.</dd></div>
+      <div id="g-stylerank"><dt>Style rank</dt><dd>A test of whether the model can tell writers apart. It sees a real sample alongside other writing by the true author and by 15 other people, and we check how highly it ranks the true author. 1 is perfect and 8.5 is guessing.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <p>Built on ideas from <a href="https://pythonomar22.github.io/blog/post-training-inkling-2-mini-to-write-math-by-hand.html">Post-Training Inkling 2 Mini to write math by hand</a> and <a href="https://greydanus.github.io/2026/11/12/pengpt/">PenGPT</a>. Measurements use the <a href="https://github.com/google-research/google-research/tree/master/mathwriting">MathWriting</a> sample files.</p>
+</footer>
+<script src="ink.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

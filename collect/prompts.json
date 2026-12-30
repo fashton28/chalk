@@ -1,0 +1,310 @@
+[
+ {
+  "id": "text-01",
+  "kind": "text",
+  "text": "Good morning, Sam"
+ },
+ {
+  "id": "text-02",
+  "kind": "text",
+  "text": "quick lazy foxes"
+ },
+ {
+  "id": "text-03",
+  "kind": "text",
+  "text": "Just a jigsaw box"
+ },
+ {
+  "id": "text-04",
+  "kind": "text",
+  "text": "vivid purple haze"
+ },
+ {
+  "id": "text-05",
+  "kind": "text",
+  "text": "Why not? Ask Zoe"
+ },
+ {
+  "id": "text-06",
+  "kind": "text",
+  "text": "Open the window"
+ },
+ {
+  "id": "text-07",
+  "kind": "text",
+  "text": "Kind regards, Max"
+ },
+ {
+  "id": "text-08",
+  "kind": "text",
+  "text": "buzzing with joy"
+ },
+ {
+  "id": "text-09",
+  "kind": "text",
+  "text": "Every Friday at 9"
+ },
+ {
+  "id": "text-10",
+  "kind": "text",
+  "text": "Hot tea & toast"
+ },
+ {
+  "id": "text-11",
+  "kind": "text",
+  "text": "Queen Victoria"
+ },
+ {
+  "id": "text-12",
+  "kind": "text",
+  "text": "The kettle hissed"
+ },
+ {
+  "id": "text-13",
+  "kind": "text",
+  "text": "just before dawn"
+ },
+ {
+  "id": "text-14",
+  "kind": "text",
+  "text": "Uncle Bob's hat"
+ },
+ {
+  "id": "text-15",
+  "kind": "text",
+  "text": "Room 304, Floor 2"
+ },
+ {
+  "id": "text-16",
+  "kind": "text",
+  "text": "\"Never again!\""
+ },
+ {
+  "id": "text-17",
+  "kind": "text",
+  "text": "Yellow daffodils"
+ },
+ {
+  "id": "text-18",
+  "kind": "text",
+  "text": "Paris (in spring)"
+ },
+ {
+  "id": "text-19",
+  "kind": "text",
+  "text": "Ice cream: 7 flavours"
+ },
+ {
+  "id": "text-20",
+  "kind": "text",
+  "text": "long shadows fell"
+ },
+ {
+  "id": "text-21",
+  "kind": "text",
+  "text": "Lucky number 58"
+ },
+ {
+  "id": "text-22",
+  "kind": "text",
+  "text": "X marks the spot"
+ },
+ {
+  "id": "text-23",
+  "kind": "text",
+  "text": "Did you see that?"
+ },
+ {
+  "id": "text-24",
+  "kind": "text",
+  "text": "Notes for Tuesday"
+ },
+ {
+  "id": "text-25",
+  "kind": "text",
+  "text": "warm and sunny"
+ },
+ {
+  "id": "text-26",
+  "kind": "text",
+  "text": "Grandma's recipe"
+ },
+ {
+  "id": "text-27",
+  "kind": "text",
+  "text": "half past eleven"
+ },
+ {
+  "id": "text-28",
+  "kind": "text",
+  "text": "Copy this exactly"
+ },
+ {
+  "id": "text-29",
+  "kind": "text",
+  "text": "knock, knock"
+ },
+ {
+  "id": "text-30",
+  "kind": "text",
+  "text": "Remember: be kind"
+ },
+ {
+  "id": "text-31",
+  "kind": "text",
+  "text": "Visit us; it's free"
+ },
+ {
+  "id": "text-32",
+  "kind": "text",
+  "text": "Jack ran up Hill 16"
+ },
+ {
+  "id": "text-33",
+  "kind": "text",
+  "text": "walking through fog"
+ },
+ {
+  "id": "text-34",
+  "kind": "text",
+  "text": "Boxes of old maps"
+ },
+ {
+  "id": "text-35",
+  "kind": "text",
+  "text": "we have enough"
+ },
+ {
+  "id": "text-36",
+  "kind": "text",
+  "text": "Total = 249"
+ },
+ {
+  "id": "text-37",
+  "kind": "text",
+  "text": "Zebra crossing"
+ },
+ {
+  "id": "text-38",
+  "kind": "text",
+  "text": "off to the coast"
+ },
+ {
+  "id": "text-39",
+  "kind": "text",
+  "text": "minimum effort"
+ },
+ {
+  "id": "text-40",
+  "kind": "text",
+  "text": "Well-read Mr. Lee"
+ },
+ {
+  "id": "math-01",
+  "kind": "math",
+  "text": "5y-8=17",
+  "show": "<math display=\"block\"><mrow><mn>5</mn><mi>y</mi><mo>−</mo><mn>8</mn><mo>=</mo><mn>17</mn></mrow></math>"
+ },
+ {
+  "id": "math-02",
+  "kind": "math",
+  "text": "a^{2}+b^{2}=c^{2}",
+  "show": "<math display=\"block\"><mrow><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup><mo>=</mo><msup><mi>c</mi><mn>2</mn></msup></mrow></math>"
+ },
+ {
+  "id": "math-03",
+  "kind": "math",
+  "text": "\\frac{3}{4}+\\frac{1}{6}",
+  "show": "<math display=\"block\"><mrow><mfrac><mn>3</mn><mn>4</mn></mfrac><mo>+</mo><mfrac><mn>1</mn><mn>6</mn></mfrac></mrow></math>"
+ },
+ {
+  "id": "math-04",
+  "kind": "math",
+  "text": "\\sqrt{x+9}",
+  "show": "<math display=\"block\"><msqrt><mrow><mi>x</mi><mo>+</mo><mn>9</mn></mrow></msqrt></math>"
+ },
+ {
+  "id": "math-05",
+  "kind": "math",
+  "text": "\\int_{a}^{b}f(t)dt",
+  "show": "<math display=\"block\"><mrow><msubsup><mo>∫</mo><mi>a</mi><mi>b</mi></msubsup><mi>f</mi><mo>(</mo><mi>t</mi><mo>)</mo><mi>d</mi><mi>t</mi></mrow></math>"
+ },
+ {
+  "id": "math-06",
+  "kind": "math",
+  "text": "\\sum_{i=0}^{m}q^{i}",
+  "show": "<math display=\"block\"><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow><mi>m</mi></munderover><msup><mi>q</mi><mi>i</mi></msup></mrow></math>"
+ },
+ {
+  "id": "math-07",
+  "kind": "math",
+  "text": "\\frac{dy}{dx}=2x",
+  "show": "<math display=\"block\"><mrow><mfrac><mrow><mi>d</mi><mi>y</mi></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mn>2</mn><mi>x</mi></mrow></math>"
+ },
+ {
+  "id": "math-08",
+  "kind": "math",
+  "text": "\\theta=\\frac{\\pi}{3}",
+  "show": "<math display=\"block\"><mrow><mi>θ</mi><mo>=</mo><mfrac><mi>π</mi><mn>3</mn></mfrac></mrow></math>"
+ },
+ {
+  "id": "math-09",
+  "kind": "math",
+  "text": "\\sin^{2}\\phi+\\cos^{2}\\phi=1",
+  "show": "<math display=\"block\"><mrow><msup><mi>sin</mi><mn>2</mn></msup><mi>φ</mi><mo>+</mo><msup><mi>cos</mi><mn>2</mn></msup><mi>φ</mi><mo>=</mo><mn>1</mn></mrow></math>"
+ },
+ {
+  "id": "math-10",
+  "kind": "math",
+  "text": "x_{1}\\ne x_{2}",
+  "show": "<math display=\"block\"><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>≠</mo><msub><mi>x</mi><mn>2</mn></msub></mrow></math>"
+ },
+ {
+  "id": "math-11",
+  "kind": "math",
+  "text": "\\lambda\\ge\\mu",
+  "show": "<math display=\"block\"><mrow><mi>λ</mi><mo>≥</mo><mi>μ</mi></mrow></math>"
+ },
+ {
+  "id": "math-12",
+  "kind": "math",
+  "text": "A\\subset B",
+  "show": "<math display=\"block\"><mrow><mi>A</mi><mo>⊂</mo><mi>B</mi></mrow></math>"
+ },
+ {
+  "id": "math-13",
+  "kind": "math",
+  "text": "n\\rightarrow\\infty",
+  "show": "<math display=\"block\"><mrow><mi>n</mi><mo>→</mo><mi>∞</mi></mrow></math>"
+ },
+ {
+  "id": "math-14",
+  "kind": "math",
+  "text": "e^{i\\omega t}",
+  "show": "<math display=\"block\"><msup><mi>e</mi><mrow><mi>i</mi><mi>ω</mi><mi>t</mi></mrow></msup></math>"
+ },
+ {
+  "id": "math-15",
+  "kind": "math",
+  "text": "\\Delta E=h\\nu",
+  "show": "<math display=\"block\"><mrow><mi>Δ</mi><mi>E</mi><mo>=</mo><mi>h</mi><mi>ν</mi></mrow></math>"
+ },
+ {
+  "id": "math-16",
+  "kind": "math",
+  "text": "[4,7)\\cup\\{9\\}",
+  "show": "<math display=\"block\"><mrow><mo>[</mo><mn>4</mn><mo>,</mo><mn>7</mn><mo>)</mo><mo>∪</mo><mo>{</mo><mn>9</mn><mo>}</mo></mrow></math>"
+ },
+ {
+  "id": "math-17",
+  "kind": "math",
+  "text": "\\alpha\\pm\\beta\\times\\gamma",
+  "show": "<math display=\"block\"><mrow><mi>α</mi><mo>±</mo><mi>β</mi><mo>×</mo><mi>γ</mi></mrow></math>"
+ },
+ {
+  "id": "math-18",
+  "kind": "math",
+  "text": "\\frac{1}{\\sqrt{2\\sigma}}",
+  "show": "<math display=\"block\"><mfrac><mn>1</mn><msqrt><mrow><mn>2</mn><mi>σ</mi></mrow></msqrt></mfrac></math>"
+ }
+]
