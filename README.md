@@ -1,4 +1,3 @@
-<p align="center"><img src="assets/icon.svg" width="64" height="64" alt=""></p>
 <h1 align="center">chalk</h1>
 <p align="center">Type words and math. Get them back in someone's handwriting, one pen stroke at a time.</p>
 <p align="center"><img src="assets/example.svg" width="760" alt="Handwriting: Hello! I turn words and math into handwriting. Below it, the Gaussian integral."></p>
